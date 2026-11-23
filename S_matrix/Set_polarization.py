@@ -15,6 +15,11 @@ def Set_Polarization(thetai,phi,wavelength,pTE,pTM,m,Nx,accuracy,grating,n,layer
     m:截断数
     '''
     Constant={}
+    #========增加stack参数============
+    if len(layers)>3:
+        Constant['stack']=[(layer.n,layer.t) for layer in layers[1:-1]]
+    else:
+        Constant['stack']=[(layers[1].n,grating.depth)]
     Constant['thetai']=np.radians(thetai)
     Constant['phi']=np.radians(phi)
     n1=layers[0].n

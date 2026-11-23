@@ -32,7 +32,7 @@ def Set_Polarization(thetai,phi,wavelength,pTE,pTM,m,Nx,accuracy,grating,n,layer
     Constant={}
     #========增加stack参数============
     if len(layers)>3:
-        Constant['stack']=[(layer.n,layer.t) for layer in layers[1:-1]]
+        Constant['stack']=[(layer.n,layer.t) for layer in layers[1:-2]]
     else:
         Constant['stack']=[(layers[1].n,grating.depth)]
     Constant['Rough']=Rough
@@ -318,21 +318,22 @@ def Average_eps_in_interval(z_low,z_high,stack):
 #============仿真设备层==============================
 layers=[
     Layer(n=1,t=1*1e-6),#上方空气层
-    Layer(n=1.4482+7.5367j),#光栅层
+    Layer(n=1.4482+7.5367j,t=2*1e-6),#光栅层
+    Layer(n=1.4482+7.5367j,t=2*1e-6),
     Layer(n=1.4482+7.5367j,t=4*1e-6),#基底层
     ]
-grating=Sinusoidal(4*1e-6,1,2*1e-6)
+grating=Sinusoidal(4*1e-6,1,layers[-2].t)
 # grating=Triangular(4*1e-6,36,1)
 # grating=Blazed(T=4*1e-6,angle=30,fill_factor=1,n=1)
 #====================================================
 #从左侧入射定义为-，衍射光在0级光左侧为负，右侧为正
 #===============平常情况=============
 Constant=Set_Polarization(thetai=0,phi=0,wavelength=632.8*1e-9,pTE=1,pTM=0,m=40,Nx=2**10,accuracy=1e-9,
-                        grating=grating,n=50,layers=layers,Rough=False)
+                        grating=grating,n=50,layers=layers,Rough=True)
 #==============================================增加粗糙度功能=================================================
-# Constant['roughness_rms']=1*1e-7
-# Constant['corr_length']=0.02*grating.T
-# Constant['seed']=648
+Constant['roughness_rms']=1*1e-7
+Constant['corr_length']=0.02*grating.T
+Constant['seed']=648
 #============================================================================================================
 layers=Slice(layers,grating,Constant)
 Constant=Compute(Constant,layers)
