@@ -6,11 +6,12 @@ from S_matrix.Generate_height_array import Generate_height_array
 from S_matrix.Add_roughness import Add_roughness
 from S_matrix.Slice_from_height_array import slice_from_height_array
 #=======切片算法
-def Slice(layers,grating,Constant):
+def Slice(layers,grating,Constant,type='Volume_equal'):
     '''
     n:切片数
     layers:传进仿真层,对中间层进行切片,并返回新的layers函数
     n_extra参数应该只是上一版本掺入粗糙度参数的中间产物,应该可以去掉了
+    type:提供可供选择的切片选项。Volume_equal为等体积法,easy为简单切片法.仅供不含粗糙度功能的结构使用
     '''
     n=Constant['n']
     if Constant['Rough']==False:
@@ -25,34 +26,49 @@ def Slice(layers,grating,Constant):
             if grating.name=="Blazed":
                 #=============具体来说,实现效果为将堆叠结构重整为左边对齐的闪耀光栅结构
                 for i in range(n):
-                    fill_factor=(2*i+1)/2/n*origin_FillFactor
+                    if type=='Volume_equal':
+                        fill_factor=(2*i+1)/2/n*origin_FillFactor
+                    elif type=='easy':
+                        fill_factor=i/n*origin_FillFactor
                     offset=fill_factor/2-origin_FillFactor/2
                     layer=Layer(n=Refrac_idx,t=depth,fill_factor=fill_factor,offset=offset)
                     layer_new.append(layer)
                 for i in layers[2:]:
                     layer_new.append(i)
+                return layer_new
             elif grating.name=="Triangular":
                 for i in range(n):
-                    # fill_factor=i/n*origin_FillFactor
-                    fill_factor=(2*i+1)/2/n*origin_FillFactor
+                    if type=='Volume_equal':
+                        fill_factor=(2*i+1)/2/n*origin_FillFactor
+                    elif type=='easy':
+                        fill_factor=i/n*origin_FillFactor
                     offset=0#取0/-0.5都行,即翻转结构
                     layer=Layer(n=Refrac_idx,t=depth,fill_factor=fill_factor,offset=offset)
                     layer_new.append(layer)
                 for i in layers[2:]:
                     layer_new.append(i)
+                return layer_new
             elif grating.name=="Sinusoidal":
-                for i in range(n):
-                    z1=i*depth
-                    z2=(i+1)*depth
-                    #=========防止浮点数计算溢出
-                    if z2>grating.depth:
-                        z2=grating.depth
-                    V=grating.Volume(z1,z2)
-                    avg_fillfactor=V/depth/grating.T
-                    layer=Layer(n=Refrac_idx,t=depth,fill_factor=avg_fillfactor,offset=0)
-                    layer_new.append(layer)
-                for i in layers[2:]:
-                    layer_new.append(i)
+                if type=='Volume_equal':
+                    for i in range(n):
+                        z1=i*depth
+                        z2=(i+1)*depth
+                        #=========防止浮点数计算溢出
+                        if z2>grating.depth:
+                            z2=grating.depth
+                        V=grating.Volume(z1,z2)
+                        avg_fillfactor=V/depth/grating.T
+                        layer=Layer(n=Refrac_idx,t=depth,fill_factor=avg_fillfactor,offset=0)
+                        layer_new.append(layer)
+                    for i in layers[2:]:
+                        layer_new.append(i)
+                elif type=='easy':
+                    z=(i+1)*depth
+                    if z>grating.depth:
+                        z=grating.depth
+                    width=grating.Width_at_z(z)
+                    avg_fillfactor=width/grating.T
+                return layer_new
         else:
             return layers
     else:

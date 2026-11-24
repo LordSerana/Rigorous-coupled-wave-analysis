@@ -12,16 +12,25 @@ plt.rcParams['axes.unicode_minus']=False#解决plt画图中文乱码问题
 #=============================设定仿真设备层=========================
 layers=[
     Layer(n=1,t=1*1e-6),
-    Layer(n=1.4482+7.5367j,t=2*1e-6,fill_factor=1),
+    Layer(n=1.4482+7.5367j,t=1.1547*1e-6,fill_factor=1),
     Layer(n=1.4482+7.5367j,t=4*1e-6)
     ]
 #=============================设定仿真常数================================
+grating=Triangular(T=4*1e-6,base_angle=30,fill_factor=1)
 Constant=Set_Polarization(thetai=0,phi=0,wavelength=632.8*1e-9,pTE=1,pTM=0,
-                          m=50,Nx=2**10,accuracy=1e-9,grating=None)
+                          m=50,Nx=2**10,accuracy=1e-9,grating=grating,n=15,layers=layers)
 ########################数据的输出######################################
-layers=Slice(layers=layers,grating=Triangular,Constant=Constant)
-Constant=Compute(Constant,layers,True)
+layers=Slice(layers=layers,grating=grating,Constant=Constant)
+Constant=Compute(Constant=Constant,layers=layers)
 R_effi=Constant['R_effi']
+#=========打印输出
+start_order=Constant['Ref_set'][0]
+for order,efficiency in enumerate(Constant['R_effi']):
+    print(f"{order+start_order}:{efficiency:.4f}")
+# print(Constant['R_effi'])
+print(f"Sum:{sum(Constant['R_effi'])}")
+# Plot_Effi(Constant,[],[])
+#========================================================
 # file_path='C:/Users/123/Desktop/仿真对比数据.xlsx'
 # wb=load_workbook(file_path)
 # ws=wb.active

@@ -7,12 +7,16 @@ def Set_Polarization(thetai,phi,wavelength,pTE,pTM,m,Nx,accuracy,grating,n,layer
     '''
     thetai:x方向入射角
     phi:y方向入射角
-    n1:入射介质折射率
-    n2:基底介质折射率
     wavelength:波长
     pTE:TE分量
     pTM:TM分量
     m:截断数
+    Nx:周期内傅里叶采样数
+    accuracy:计算精度
+    grating:光栅类型
+    n:切片数
+    layers:待仿真光学结构
+    Rough:是否启用粗糙度功能
     '''
     Constant={}
     #========增加stack参数============
@@ -20,6 +24,7 @@ def Set_Polarization(thetai,phi,wavelength,pTE,pTM,m,Nx,accuracy,grating,n,layer
         Constant['stack']=[(layer.n,layer.t) for layer in layers[1:-1]]
     else:
         Constant['stack']=[(layers[1].n,grating.depth)]
+    Constant['Rough']=Rough
     Constant['thetai']=np.radians(thetai)
     Constant['phi']=np.radians(phi)
     n1=layers[0].n
