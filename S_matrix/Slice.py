@@ -5,7 +5,31 @@ from S_matrix.Layer import Layer
 from S_matrix.Generate_height_array import Generate_height_array
 from S_matrix.Add_roughness import Add_roughness
 from S_matrix.Slice_from_height_array import slice_from_height_array
+from bisect import bisect_right
 #=======切片算法
+def Average_eps_in_interval(z_low,z_high,stack):
+    '''
+    计算z从z_low到z_high之间(均在结构内部)的平均介电常数
+    stack:[(n1,h1),(n2,h2),...],从基底表面(z=0)向上排列
+    '''
+    #===========构建层边界[0,h1,h1+h2,...]
+    boundaries=[0.0]
+    for n,h in stack:
+        boundaries.append(boundaries[-1]+h)
+    z=z_low
+    total_eps=0.0
+    while z<z_high:
+        #======找到z所在的层索引
+        idx=bisect_right(boundaries,z)-1
+        #======该层上边界
+        z_next=min(z_high,boundaries[idx+1])
+        length=z_next-z
+        #=====该层介电常数
+        eps_i=stack[idx][0]**2
+        total_eps+=eps_i*length
+        z=z_next
+    return total_eps/(z_high-z_low)
+
 def Slice(layers,grating,Constant,type='Volume_equal'):
     '''
     n:切片数
@@ -75,35 +99,58 @@ def Slice(layers,grating,Constant,type='Volume_equal'):
         '''
         包含粗糙度的切片情况
         '''
-        if grating.name != "Rectangular":
-            # 假设 grating 已经有 height_array 属性（如果没有，先生成理想高度并加粗糙度）
-            if not hasattr(grating, 'height_array'):
-                x, s = Generate_height_array(grating, grating.T, Constant['Nx'])
-                if 'roughness_rms' in Constant:
-                    s = Add_roughness(s, grating.T, Constant['Nx'], 
-                                    rms=Constant['roughness_rms'],
-                                    corr_length=Constant['corr_length'],
-                                    seed=Constant.get('seed', None))
-                grating.height_array = s
-            else:
-                s = grating.height_array
-                x = np.linspace(0, grating.T, len(s), endpoint=False)
-            
-            layer0 = layers[0]
-            layer_new = [layer0]
-            Refrac_idx = layers[1].n
-            depth = Constant['depth_max'] / n   # 每层厚度
-            
-            for i in range(n):
-                z_i = i * depth
-                z_i1 = (i + 1) * depth
-                fill_factor, offset = slice_from_height_array(x, s, grating.T, z_i, z_i1)
-                layer = Layer(n=Refrac_idx, t=depth, fill_factor=fill_factor, offset=offset)
-                layer_new.append(layer)
-            
-            # 加上基底等后续层
-            for layer in layers[2:]:
-                layer_new.append(layer)
-            return layer_new
+        # 假设 grating 已经有 height_array 属性（如果没有，先生成理想高度并加粗糙度）
+        if not hasattr(grating, 'height_array'):
+            x, s = Generate_height_array(grating, grating.T, Constant['Nx'])
+            grating.height_array=s
+            s = Add_roughness(s, grating.T, Constant['Nx'], 
+                            rms=Constant['roughness_rms'],
+                            corr_length=Constant['corr_length'],
+                            seed=Constant.get('seed', None))
+            grating.rough = s
         else:
-            return layers  # 矩形光栅可以保持原样，或者也走统一流程
+            s = grating.height_array
+            x = np.linspace(0, grating.T, len(s), endpoint=False)
+            s = Add_roughness(s, grating.T, Constant['Nx'], 
+                            rms=Constant['roughness_rms'],
+                            corr_length=Constant['corr_length'],
+                            seed=Constant.get('seed', None))
+            grating.rough=s
+        #===========材料堆叠=====================
+        if 'stack' in Constant:
+            stack=Constant['stack']
+        else:
+            n_mat=layers[1].n
+            depth_max=max(s)
+            stack=[(n_mat,depth_max)]#单层,厚度足够大
+        layer0 = layers[0]
+        layer_minus1=layers[-1]
+        layer_new = [layer0]
+        eps_bg=layers[0].n**2
+        depth = Constant['depth_max'] / n   # 每层厚度
+        #===========具体的切片操作==========================
+        for i in range(n):
+            z_low=i*depth
+            z_high=z_low+depth
+            eps_profile=np.zeros(len(x),dtype=complex)
+            for ix in range(len(x)):
+                s_ix=s[ix]
+                #========该切片与结构的重叠区间[a,b]=======
+                if z_low>=s_ix or z_high<=0.0:
+                    eps=eps_bg
+                else:
+                    a=max(z_low,0.0)
+                    b=min(z_high,s_ix)
+                    frac_struct=(b-a)/depth#结构中材料占该切片厚度的比例
+                    if b-a>0:
+                        eps_struct=Average_eps_in_interval(a,b,stack)
+                        eps=eps_bg*(1-frac_struct)+eps_struct*frac_struct
+                    else:
+                        eps=eps_bg
+                eps_profile[ix]=eps
+            layer=Layer(t=depth,epsilon=eps_profile)
+            layer_new.append(layer)
+        #==========添加基底等后续层
+        layer_new.append(layer_minus1)
+        return layer_new
+    

@@ -15,7 +15,8 @@ class Triangular():
         #=======构造光栅界面高度坐标数组====================
         x=np.linspace(0,T,Nx,endpoint=False)
         half=T/2
-        self.s=self.depth*2*np.abs(x-half)/T
+        self.height_array=self.depth*2*np.abs(x-half)/T
+        self.height_array=self.depth-self.height_array
     
     def profile(self):
         '''
@@ -46,7 +47,7 @@ class Rectangular():
         self.depth=depth
         #=======构造光栅界面高度坐标数组====================
         x=np.linspace(0,T,Nx,endpoint=False)
-        self.s=np.where(np.mod(x,T)<self.fill_factor*T,0.0,self.depth)
+        self.height_array=np.where(np.mod(x,T)<self.fill_factor*T,0.0,self.depth)
     
     def profile(self):
         def a_fun(x):
@@ -72,7 +73,7 @@ class Sinusoidal():
         self.depth=depth
         #=======构造光栅界面高度坐标数组====================
         x=np.linspace(0,T,Nx,endpoint=False)
-        self.s=self.depth*0.5*(1+np.sin(2*np.pi*x/T-np.pi/2))
+        self.height_array=self.depth*0.5*(1+np.sin(2*np.pi*x/T-np.pi/2))
     
     def profile(self):
         def a_fun(x):
@@ -122,7 +123,7 @@ class Blazed():
         self.depth=self.T*self.fill_factor*self.n*np.tan(self.angle)
         #=======构造光栅界面高度坐标数组====================
         x=np.linspace(0,T,Nx,endpoint=False)
-        self.s=self.depth*(x/T)
+        self.height_array=self.depth*(x/T)
     
     def profile(self):
         def a_fun(x):

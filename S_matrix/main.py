@@ -18,9 +18,19 @@ layers=[
 #=============================设定仿真常数================================
 grating=Triangular(T=4*1e-6,base_angle=30,fill_factor=1)
 Constant=Set_Polarization(thetai=0,phi=0,wavelength=632.8*1e-9,pTE=1,pTM=0,
-                          m=50,Nx=2**10,accuracy=1e-9,grating=grating,n=15,layers=layers)
+                          m=50,Nx=2**10,accuracy=1e-9,grating=grating,n=15,layers=layers,Rough=True)
+#===============粗糙度参数=====================
+'''
+如果Rough参数为True需要进行赋值
+'''
+Constant['roughness_rms']=1*1e-7
+Constant['corr_length']=0.02*grating.T
+Constant['seed']=648
 ########################数据的输出######################################
 layers=Slice(layers=layers,grating=grating,Constant=Constant)
+# x=np.linspace(0,grating.T,1024,endpoint=False)
+# plt.plot(x,grating.rough)
+# plt.show()
 Constant=Compute(Constant=Constant,layers=layers)
 R_effi=Constant['R_effi']
 #=========打印输出
