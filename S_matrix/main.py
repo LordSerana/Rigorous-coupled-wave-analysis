@@ -23,14 +23,14 @@ Constant=Set_Polarization(thetai=0,phi=0,wavelength=632.8*1e-9,pTE=1,pTM=0,
 '''
 如果Rough参数为True需要进行赋值
 '''
-Constant['roughness_rms']=1*1e-7
+Constant['roughness_rms']=3*1e-8
 Constant['corr_length']=0.02*grating.T
 Constant['seed']=648
 ########################数据的输出######################################
 layers=Slice(layers=layers,grating=grating,Constant=Constant)
-# x=np.linspace(0,grating.T,1024,endpoint=False)
-# plt.plot(x,grating.rough)
-# plt.show()
+x=np.linspace(0,grating.T,1024,endpoint=False)
+plt.plot(x,grating.rough)
+plt.show()
 Constant=Compute(Constant=Constant,layers=layers)
 R_effi=Constant['R_effi']
 #=========打印输出

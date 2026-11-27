@@ -127,11 +127,15 @@ def Slice(layers,grating,Constant,type='Volume_equal'):
         layer_minus1=layers[-1]
         layer_new = [layer0]
         eps_bg=layers[0].n**2
-        depth = Constant['depth_max'] / n   # 每层厚度
+        depth =max(s)/ n   # 每层厚度
         #===========具体的切片操作==========================
         for i in range(n):
-            z_low=i*depth
-            z_high=z_low+depth
+            #从顶部开始往下切片
+            z_high=max(s)-i*depth
+            z_low=z_high-depth
+            #=====防止浮点数溢出导致z_low<0
+            if z_low<0:
+                z_low=0
             eps_profile=np.zeros(len(x),dtype=complex)
             for ix in range(len(x)):
                 s_ix=s[ix]
