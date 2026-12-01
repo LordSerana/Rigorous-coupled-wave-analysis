@@ -1,12 +1,13 @@
 from openpyxl import load_workbook,Workbook
 import os
 
-def Write_to_excel(file_path,start_row,start_col,data):
+def Write_to_excel(file_path,start_row,start_col,data,title=None):
     '''
     file_path:str--文件路径
     start_row:int--开始的行
     start_col:int--开始的列
     data:list/list of lists/numpy.ndarray--待写入的数据
+    title:str/None --可选,写入第一行
     说明:
     -一维数据按一列写入
     -二位数据按多列写入
@@ -19,6 +20,9 @@ def Write_to_excel(file_path,start_row,start_col,data):
     else:
         wb=Workbook()
         ws=wb.active
+    #=====写入标题
+    if title is not None:
+        ws.cell(row=1,column=start_col,value=title)
     #=====若是Numpy数组,转为列表方便处理
     if hasattr(data,'tolist'):
         data=data.tolist()

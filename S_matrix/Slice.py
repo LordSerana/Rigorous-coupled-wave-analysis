@@ -16,11 +16,18 @@ def Average_eps_in_interval(z_low,z_high,stack):
     boundaries=[0.0]
     for n,h in stack:
         boundaries.append(boundaries[-1]+h)
+    total_height=boundaries[-1]
     z=z_low
     total_eps=0.0
     while z<z_high:
+        #=====防止浮点数误差导致z越过总高度
+        if z>=total_height:
+            break
         #======找到z所在的层索引
         idx=bisect_right(boundaries,z)-1
+        #=====若z正好在顶层边界上,idx可能指向最后一个元素,此时强制将其调整为倒数第二层(即最后一层内部)
+        if idx>=len(boundaries)-1:
+            idx=len(boundaries)-2
         #======该层上边界
         z_next=min(z_high,boundaries[idx+1])
         length=z_next-z
@@ -127,6 +134,10 @@ def Slice(layers,grating,Constant,type='Volume_equal'):
         layer_minus1=layers[-1]
         layer_new = [layer0]
         eps_bg=layers[0].n**2
+        max_depth=max(s)
+        if max_depth<=0:
+            #====没有结构,直接返回原始layers或仅添加背景层
+            return layers
         depth =max(s)/ n   # 每层厚度
         #===========具体的切片操作==========================
         for i in range(n):
@@ -135,22 +146,43 @@ def Slice(layers,grating,Constant,type='Volume_equal'):
             z_low=z_high-depth
             #=====防止浮点数溢出导致z_low<0
             if z_low<0:
-                z_low=0
-            eps_profile=np.zeros(len(x),dtype=complex)
+                z_low=0.0
+            if z_high<0:
+                z_high=0.0
+            if z_low>z_high:
+                z_low=z_high
+            #初始化为背景介电常数,避免残留0
+            eps_profile=np.full(len(x),eps_bg,dtype=complex)
             for ix in range(len(x)):
                 s_ix=s[ix]
                 #========该切片与结构的重叠区间[a,b]=======
                 if z_low>=s_ix or z_high<=0.0:
-                    eps=eps_bg
-                else:
-                    a=max(z_low,0.0)
-                    b=min(z_high,s_ix)
-                    frac_struct=(b-a)/depth#结构中材料占该切片厚度的比例
-                    if b-a>0:
+                    #=====完全在结构之外,已经是背景
+                    continue
+                #====计算重叠区间[a,b]
+                a=max(z_low,0.0)
+                b=min(z_high,s_ix)
+                #=====预防浮点数误差导致b<a
+                if b<=a:
+                    continue
+                frac_struct=(b-a)/depth#结构中材料占该切片厚度的比例
+                if frac_struct>0:
+                    #====可能的浮点数误差略大于1,裁剪到[0,1]
+                    frac_struct=min(frac_struct,1.0)
+                    #====计算结构的平均介电常数
+                    try:
                         eps_struct=Average_eps_in_interval(a,b,stack)
-                        eps=eps_bg*(1-frac_struct)+eps_struct*frac_struct
-                    else:
-                        eps=eps_bg
+                    except Exception:
+                        eps_struct=eps_bg#====出错时退化为背景
+                    #====若eps_struct非法(nan/inf/0等),也退化为背景
+                    if eps_struct is None or not np.isfinite(eps_struct) or eps_struct==0:
+                        eps_struct=eps_bg
+                    eps=eps_bg*(1-frac_struct)+eps_struct*frac_struct
+                else:
+                    eps=eps_bg
+                #=====最后检查eps的合法性
+                if not np.isfinite(eps) or eps==0:
+                    eps=eps_bg
                 eps_profile[ix]=eps
             layer=Layer(t=depth,epsilon=eps_profile)
             layer_new.append(layer)
